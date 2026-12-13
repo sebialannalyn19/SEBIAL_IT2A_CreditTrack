@@ -9,6 +9,7 @@ import com.scc.model.CreditSale;
 import com.scc.model.Customer;
 import com.scc.model.User;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
@@ -165,10 +166,63 @@ public class AdminMenu {
 
             System.out.print("Enter Credit Limit (₱): ");
             double creditLimit = readDoubleInput();
+            if (creditLimit < 0) {
+                System.out.println("Credit limit cannot be negative.");
+                return;
+            }
 
-            customerDao.addCustomer(fullName, contactNo, address, creditLimit, null);
+            // Find CUSTOMER accounts that are not linked to a customer record yet
+            List<Customer> existingCustomers = customerDao.getAllCustomers();
+            List<User> availableUsers = new ArrayList<>();
+            for (User u : userDao.getAllUsers()) {
+                if (!u.role().equalsIgnoreCase("CUSTOMER")) {
+                    continue;
+                }
+                boolean alreadyLinked = false;
+                for (Customer c : existingCustomers) {
+                    if (c.userId() != null && c.userId().intValue() == u.userId()) {
+                        alreadyLinked = true;
+                        break;
+                    }
+                }
+                if (!alreadyLinked) {
+                    availableUsers.add(u);
+                }
+            }
+
+            Integer linkedUserId = null;
+            if (availableUsers.isEmpty()) {
+                System.out.println("\nNo unlinked CUSTOMER login accounts available.");
+                System.out.println("(To link one, first Register a Customer account on the login screen.)");
+            } else {
+                System.out.println("\nCUSTOMER login accounts that can be linked:");
+                printUserTable(availableUsers);
+                while (true) {
+                    System.out.print("Enter the User ID to link from the table above (0 to skip): ");
+                    int uid = readIntInput();
+                    if (uid == 0) {
+                        break;
+                    }
+                    boolean valid = false;
+                    for (User u : availableUsers) {
+                        if (u.userId() == uid) {
+                            valid = true;
+                            break;
+                        }
+                    }
+                    if (!valid) {
+                        System.out.println("Error: User ID " + uid + " is not in the list above. Try again.");
+                        continue;
+                    }
+                    linkedUserId = uid;
+                    break;
+                }
+            }
+
+            customerDao.addCustomer(fullName, contactNo, address, creditLimit, linkedUserId);
             activityLogDao.logAction(currentAdmin.userId(), "Admin added new customer: " + fullName);
-            System.out.println("-> Success! Customer added successfully.");
+            System.out.println("-> Success! Customer added successfully."
+                    + (linkedUserId != null ? " Linked to User ID " + linkedUserId + "." : " (Not linked to a login account.)"));
 
         } catch (Exception e) {
             System.out.println("Error adding customer: " + e.getMessage());

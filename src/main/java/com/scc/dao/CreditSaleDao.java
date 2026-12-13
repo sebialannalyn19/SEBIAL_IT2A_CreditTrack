@@ -2,6 +2,7 @@ package com.scc.dao;
 
 import com.scc.model.CreditSale;
 import com.scc.model.Customer;
+import com.scc.model.SaleBalance;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -47,5 +48,34 @@ public class CreditSaleDao {
             }
         }
         return sales;
+    }
+
+    public List<SaleBalance> getSalesWithBalanceByCustomer(int customerId, boolean unpaidOnly) throws SQLException {
+        String sql = "SELECT s.sale_id, s.customer_id, s.user_id, s.amount, s.description, s.sale_date, s.status, "
+                + "COALESCE((SELECT SUM(p.amount) FROM Payments p WHERE p.sale_id = s.sale_id), 0) AS paid "
+                + "FROM Credit_Sales s WHERE s.customer_id = ? ORDER BY s.sale_id DESC";
+        List<SaleBalance> list = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, customerId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    CreditSale sale = new CreditSale(
+                            rs.getInt("sale_id"),
+                            rs.getInt("customer_id"),
+                            rs.getInt("user_id"),
+                            rs.getDouble("amount"),
+                            rs.getString("description"),
+                            rs.getString("sale_date"),
+                            rs.getString("status")
+                    );
+                    SaleBalance sb = new SaleBalance(sale, rs.getDouble("paid"));
+                    if (!unpaidOnly || sb.balance() > 0) {
+                        list.add(sb);
+                    }
+                }
+            }
+        }
+        return list;
     }
 }

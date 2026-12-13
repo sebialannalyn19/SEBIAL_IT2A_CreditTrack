@@ -65,4 +65,25 @@ public class CustomerDao {
         }
         return null;
     }
+
+    public Customer getCustomerByUserId(int userId) throws SQLException {
+        String sql = "SELECT customer_id, user_id, full_name, contact_no, address, credit_limit FROM Customers WHERE user_id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, userId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return new Customer(
+                            rs.getInt("customer_id"),
+                            rs.getObject("user_id") != null ? rs.getInt("user_id") : null,
+                            rs.getString("full_name"),
+                            rs.getString("contact_no"),
+                            rs.getString("address"),
+                            rs.getDouble("credit_limit")
+                    );
+                }
+            }
+        }
+        return null;
+    }
 }
